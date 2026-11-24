@@ -1,0 +1,235 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { FlowCtx, FlowDeps, Lang, Parsed } from '../core/types';
+import { step } from './callFlow';
+
+function makeCtx(over: Partial<FlowCtx> = {}): FlowCtx {
+    return {
+        callerId: 'caller-1',
+        lang: 'en',
+        lowConfidenceCount: 0,
+        yesNoUnclearCount: 0,
+        silenceCount: 0,
+        ...over,
+    };
+}
+
+function makeParsed(over: Partial<Parsed> = {}): Parsed {
+    return {
+        intent: 'other',
+        language: 'en',
+        confidence: 0.9,
+        ...over,
+    };
+}
+
+function makeDeps(answerText = 'Majura Gate: knee-deep water, 5 min ago, confirmed.'): FlowDeps {
+    return {
+        answerRoute: vi.fn((_start: string | undefined, _dest: string, _lang: Lang) => answerText),
+    };
+}
+
+describe('callFlow — greeting and purity', () => {
+    it('transitions from greeting to awaitIntent and ignores initial input', () => {
+        const ctx = makeCtx();
+        const deps = makeDeps();
+        const res = step('greeting', makeParsed({ intent: 'report' }), ctx, deps);
+        expect(res.next).toBe('awaitIntent');
+        expect(res.say.key).toBe('greeting');
+        expect(res.effects).toEqual([]);
+    });
+
+    it('does not mutate the input ctx across multiple turns', () => {
+        const initial = makeCtx({ lang: 'en' });
+        const snapshot = structuredClone(initial);
+        const deps = makeDeps();
+
+        const t1 = step('greeting', makeParsed(), initial, deps);
+        const t2 = step(
+            t1.next,
+            makeParsed({ intent: 'report', language: 'hi', landmark: 'Udhna Station', hazard: 'waterlogging' }),
+            t1.ctx,
+            deps,
+        );
+        step(t2.next, makeParsed({ intent: 'other', language: 'hi' }), t2.ctx, deps);
+
+        expect(initial).toEqual(snapshot);
+    });
+});
+
+describe('callFlow — report flow', () => {
+    it('does not emit addReport before confirmation and carries callbackLandmark', () => {
+        const deps = makeDeps();
+        const t1 = step('greeting', makeParsed(), makeCtx(), deps);
+        const t2 = step(
+            t1.next,
+            makeParsed({
+                intent: 'report',
+                landmark: 'Udhna Darwaja',
+                hazard: 'waterlogging',
+                depth: 'knee',
+            }),
+            t1.ctx,
+            deps,
+        );
+        expect(t2.next).toBe('awaitConfirm');
+        expect(t2.say.key).toBe('read_back');
+        expect(t2.effects).toEqual([]);
+
+        const t3 = step(t2.next, makeParsed({ intent: 'yes' }), t2.ctx, deps);
+        expect(t3.next).toBe('offerCallback');
+        expect(t3.effects).toEqual([
+            { type: 'addReport', landmark: 'Udhna Darwaja', hazard: 'waterlogging', depth: 'knee' },
+        ]);
+
+        const t4 = step(t3.next, makeParsed({ intent: 'yes' }), t3.ctx, deps);
+        expect(t4.next).toBe('goodbye');
+        expect(t4.effects).toEqual([
+            { type: 'scheduleCallback', landmark: 'Udhna Darwaja' },
+            { type: 'endCall' },
+        ]);
+    });
+
+    it('prepends wire_warning for fallen_wire before confirmation', () => {
+        const deps = makeDeps();
+        const t1 = step(
+            'awaitIntent',
+            makeParsed({ intent: 'report', landmark: 'Varachha', hazard: 'fallen_wire' }),
+            makeCtx(),
+            deps,
+        );
+        expect(t1.next).toBe('awaitConfirm');
+        expect(t1.say.key).toBe('wire_warning');
+        expect(t1.effects).toEqual([]);
+    });
+
+    it('re-asks depth once for waterlogging before proceeding without depth', () => {
+        const deps = makeDeps();
+        const t1 = step(
+            'awaitIntent',
+            makeParsed({ intent: 'report', landmark: 'Adajan', hazard: 'waterlogging' }),
+            makeCtx(),
+            deps,
+        );
+        expect(t1.next).toBe('collectReport');
+        expect(t1.say.key).toBe('ask_depth');
+
+        const t2 = step(t1.next, makeParsed({ intent: 'other' }), t1.ctx, deps);
+        expect(t2.next).toBe('collectReport');
+        expect(t2.say.key).toBe('ask_depth');
+
+        const t3 = step(t2.next, makeParsed({ intent: 'other' }), t2.ctx, deps);
+        expect(t3.next).toBe('awaitConfirm');
+        expect(t3.say.key).toBe('read_back');
+    });
+
+    it('switches language mid-call and persists it on ctx', () => {
+        const deps = makeDeps();
+        const t1 = step('greeting', makeParsed({ language: 'en' }), makeCtx({ lang: 'en' }), deps);
+        const t2 = step(
+            t1.next,
+            makeParsed({ intent: 'report', language: 'hi', landmark: 'Piplod' }),
+            t1.ctx,
+            deps,
+        );
+        expect(t2.ctx.lang).toBe('hi');
+        expect(t2.next).toBe('collectReport');
+        expect(t2.say.key).toBe('ask_hazard');
+    });
+
+    it('allows restarting a rejected report once and ends on second rejection', () => {
+        const deps = makeDeps();
+        const t1 = step(
+            'awaitIntent',
+            makeParsed({ intent: 'report', landmark: 'Katargam', hazard: 'open_manhole' }),
+            makeCtx(),
+            deps,
+        );
+        const t2 = step(t1.next, makeParsed({ intent: 'no' }), t1.ctx, deps);
+        expect(t2.next).toBe('collectReport');
+        expect(t2.say.key).toBe('ask_landmark');
+
+        const t3 = step(
+            t2.next,
+            makeParsed({ intent: 'report', landmark: 'Majura Gate' }),
+            t2.ctx,
+            deps,
+        );
+        const t4 = step(t3.next, makeParsed({ intent: 'report', hazard: 'blocked_drain' }), t3.ctx, deps);
+        expect(t4.next).toBe('awaitConfirm');
+
+        const t5 = step(t4.next, makeParsed({ intent: 'no' }), t4.ctx, deps);
+        expect(t5.next).toBe('goodbye');
+        expect(t5.effects).toEqual([{ type: 'endCall' }]);
+    });
+
+    it('recovers from candidate list up to 3 options and ends after 3 landmark failures', () => {
+        const deps = makeDeps();
+        const t1 = step(
+            'awaitIntent',
+            makeParsed({
+                intent: 'report',
+                confidence: 0.55,
+                candidates: ['Udhna Station', 'Udhna Darwaja', 'Surat Railway Station'],
+            }),
+            makeCtx(),
+            deps,
+        );
+        expect(t1.next).toBe('collectReport');
+        expect(t1.say.key).toBe('pick_candidate');
+        expect(t1.say.params?.options).toContain('Surat Railway Station');
+
+        const t2 = step(
+            t1.next,
+            makeParsed({ intent: 'report', landmark: 'Udhna Station', confidence: 0.95 }),
+            t1.ctx,
+            deps,
+        );
+        expect(t2.next).toBe('collectReport');
+        expect(t2.say.key).toBe('ask_hazard');
+
+        // 3 consecutive landmark failures end the call
+        const f1 = step('collectReport', makeParsed({ confidence: 0.3 }), makeCtx(), deps);
+        const f2 = step(f1.next, makeParsed({ confidence: 0.3 }), f1.ctx, deps);
+        const f3 = step(f2.next, makeParsed({ confidence: 0.3 }), f2.ctx, deps);
+        expect(f3.next).toBe('goodbye');
+        expect(f3.effects).toEqual([{ type: 'endCall' }]);
+    });
+});
+
+describe('callFlow — route flow and silence', () => {
+    it('collects destination if missing and calls deps.answerRoute', () => {
+        const deps = makeDeps('No recent reports. That does not confirm the road is clear.');
+        const t1 = step(
+            'awaitIntent',
+            makeParsed({ intent: 'ask', landmark: 'Udhna Darwaja' }),
+            makeCtx(),
+            deps,
+        );
+        expect(t1.next).toBe('collectRoute');
+        expect(t1.say.key).toBe('ask_destination');
+
+        const t2 = step(
+            t1.next,
+            makeParsed({ intent: 'ask', landmark: 'Surat Railway Station', confidence: 0.95 }),
+            t1.ctx,
+            deps,
+        );
+        expect(t2.next).toBe('answered');
+        expect(t2.say.key).toBe('answer');
+        expect(t2.effects).toEqual([{ type: 'endCall' }]);
+        expect(deps.answerRoute).toHaveBeenCalledWith('Udhna Darwaja', 'Surat Railway Station', 'en');
+    });
+
+    it('re-prompts once on silence and ends call on second consecutive silence', () => {
+        const deps = makeDeps();
+        const t1 = step('awaitIntent', { silence: true }, makeCtx(), deps);
+        expect(t1.next).toBe('awaitIntent');
+        expect(t1.say.key).toBe('silence_reprompt');
+        expect(t1.effects).toEqual([]);
+
+        const t2 = step(t1.next, { silence: true }, t1.ctx, deps);
+        expect(t2.next).toBe('goodbye');
+        expect(t2.say.key).toBe('goodbye');
+        expect(t2.effects).toEqual([{ type: 'endCall' }]);
+    });
+});
