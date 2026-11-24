@@ -90,19 +90,27 @@ describe('callFlow — report flow', () => {
         ]);
     });
 
-    it('prepends wire_warning for fallen_wire before confirmation using real parser', () => {
+    it('emits wire_warning then read_back before confirmation using real parser', () => {
         const deps = makeDeps();
         const t1 = step('greeting', parseTranscript('hello'), makeCtx(), deps);
         const t2 = step(t1.next, parseTranscript('Varachha pe wire gira hai'), t1.ctx, deps);
-        expect(t2.next).toBe('awaitConfirm');
+        expect(t2.next).toBe('readBack');
         expect(t2.say.key).toBe('wire_warning');
+        expect(t2.say.params?.landmark).toBeUndefined();
         expect(t2.effects).toEqual([]);
 
-        const t3 = step(t2.next, parseTranscript('haan'), t2.ctx, deps);
-        expect(t3.effects).toEqual([{ type: 'addReport', landmark: 'Varachha', hazard: 'fallen_wire' }]);
+        const t3 = step(t2.next, parseTranscript(''), t2.ctx, deps);
+        expect(t3.next).toBe('awaitConfirm');
+        expect(t3.say.key).toBe('read_back');
+        expect(t3.say.params?.landmark).toBe('Varachha');
+        expect(t3.say.params?.hazard).toBeTruthy();
+        expect(t3.effects).toEqual([]);
+
+        const t4 = step(t3.next, parseTranscript('haan'), t3.ctx, deps);
+        expect(t4.effects).toEqual([{ type: 'addReport', landmark: 'Varachha', hazard: 'fallen_wire' }]);
     });
 
-    it('re-asks depth once for waterlogging on unrelated replies before proceeding without depth', () => {
+    it('proceeds after two unanswered depth prompts; flag for team review', () => {
         const deps = makeDeps();
         const t1 = step(
             'awaitIntent',
@@ -220,6 +228,38 @@ describe('callFlow — report flow', () => {
 });
 
 describe('callFlow — route flow and silence', () => {
+    it('recovers from ambiguous bare "Udhna" route start while preserving destination', () => {
+        const deps = makeDeps('No recent reports. That does not confirm the road is clear.');
+        const t1 = step(
+            'awaitIntent',
+            parseTranscript('is the road to Udhna station safe'),
+            makeCtx(),
+            deps,
+        );
+        expect(t1.next).toBe('collectRoute');
+        expect(t1.say.key).toBe('ask_start');
+        expect(t1.ctx.destination).toBe('Udhna Station');
+        expect(t1.ctx.lang).toBe('en');
+        expect(deps.answerRoute).not.toHaveBeenCalled();
+
+        const t2 = step(t1.next, parseTranscript('Udhna', t1.ctx.lang), t1.ctx, deps);
+        expect(t2.next).toBe('collectRoute');
+        expect(t2.say.key).toBe('pick_candidate');
+        expect(t2.say.params?.options).toContain('Udhna Station');
+        expect(t2.say.params?.options).toContain('Udhna Darwaja');
+        expect(t2.ctx.destination).toBe('Udhna Station');
+        expect(t2.ctx.lang).toBe('en');
+        expect(deps.answerRoute).not.toHaveBeenCalled();
+
+        const p3 = parseTranscript('Udhna Darwaja', t2.ctx.lang);
+        const t3 = step(t2.next, p3, t2.ctx, deps);
+        expect(t3.next).toBe('answered');
+        expect(t3.say.key).toBe('answer');
+        expect(t3.effects).toEqual([{ type: 'endCall' }]);
+        expect(t3.ctx.lang).toBe(p3.language);
+        expect(deps.answerRoute).toHaveBeenCalledWith('Udhna Darwaja', 'Udhna Station', p3.language);
+    });
+
     it('asks for start when destination-only route question arrives, then calls answerRoute', () => {
         const deps = makeDeps('No recent reports. That does not confirm the road is clear.');
         const t1 = step(

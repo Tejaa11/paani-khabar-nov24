@@ -1,6 +1,7 @@
 import { statusOf } from './store';
 import type { Report } from './types';
 
+// TODO(team-decision): Item 6 — confirm whether freshness(reports, landmarks, now) should include or exclude cleared reports.
 /**
  * Count distinct landmarks with at least one fresh (non-expired, non-cleared) report.
  */
