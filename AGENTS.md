@@ -10,9 +10,9 @@ Browser-only prototype for Surat flood reporting. Use the existing shared types 
 
 ## AI assistance
 
-AI assistance policy: AI-assisted implementation and testing are permitted in this repository. Human review is expected before merge, but AI may author, edit, rewrite, and generate implementations and tests in any file, including `src/core/`, `src/flow/`, and teammate-owned data files. There are no restricted files.
+Do not write, rewrite, or generate replacements for Parth's seven modules or their tests. Do not generate or modify Mayank's aliases. The owners write these themselves. Review, explanations, and plain-English test suggestions are permitted. Do not bypass these limits by moving implementations to other files or mocks.
 
-Check existing branches and work before editing. Coordinate changes to the shared types with the team first.
+AI assistance is permitted for Tejas's files; keep changes small, readable, and clearly attributed. Check existing branches and work before editing. Never impersonate a teammate or claim AI-assisted lines as handwritten work. Coordinate changes to the shared types with the team first.
 
 ## Product requirements
 
