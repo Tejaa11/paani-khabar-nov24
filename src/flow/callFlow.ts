@@ -60,6 +60,7 @@ function advanceReport(ctx: InternalCtx): FlowResult {
         };
     }
 
+    // Depth is optional for waterlogging (option a): ask explicitly up to 2 times, then proceed without depth.
     if (draft.hazard === 'waterlogging' && !draft.depth && (ctx.depthAttempts ?? 0) < 2) {
         const depthAttempts = (ctx.depthAttempts ?? 0) + 1;
         return {
@@ -87,7 +88,7 @@ function advanceReport(ctx: InternalCtx): FlowResult {
 }
 
 function advanceRoute(ctx: InternalCtx, deps: FlowDeps): FlowResult {
-    if (ctx.destination) {
+    if (ctx.start && ctx.destination) {
         const text = deps.answerRoute(ctx.start, ctx.destination, ctx.lang);
         return {
             next: 'answered',
@@ -227,7 +228,11 @@ export function step(
         const draft = { ...(baseCtx.draft ?? {}) };
 
         if (!draft.landmark) {
-            if (parsed.landmark && parsed.confidence >= LANDMARK_MIN_CONFIDENCE) {
+            const candidatePick =
+                parsed.landmark &&
+                (parsed.confidence >= LANDMARK_MIN_CONFIDENCE ||
+                    baseCtx.candidates?.includes(parsed.landmark));
+            if (candidatePick && parsed.landmark) {
                 draft.landmark = parsed.landmark;
                 if (!draft.hazard && parsed.hazard) draft.hazard = parsed.hazard;
                 if (!draft.depth && parsed.depth) draft.depth = parsed.depth;
@@ -377,10 +382,7 @@ export function step(
             destination = parsed.destination;
         }
         if (parsed.landmark && parsed.confidence >= LANDMARK_MIN_CONFIDENCE) {
-            if (!start && !parsed.destination && !destination && baseCtx.start === undefined) {
-                // If user was asked for destination (start already set), or single landmark given:
-                destination = parsed.landmark;
-            } else if (!start) {
+            if (!start) {
                 start = parsed.landmark;
             } else if (!destination && parsed.landmark !== start) {
                 destination = parsed.landmark;

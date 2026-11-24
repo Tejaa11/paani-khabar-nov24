@@ -61,6 +61,7 @@ export interface DetailedMatch {
     score: number;
     index: number;   // word index in normalized text
     length: number;  // number of words in the matched window
+    tokenPrefix?: boolean;
 }
 
 function matchLandmarksDetailed(normalized: string): DetailedMatch[] {
@@ -76,14 +77,17 @@ function matchLandmarksDetailed(normalized: string): DetailedMatch[] {
 
             for (const { alias, name } of ALIAS_LIST) {
                 const score = similarity(window, alias);
-                if (score < MIN_WINDOW_SCORE) continue;
+                const tokenPrefix = n === 1 && alias.startsWith(`${window} `);
+                if (score < MIN_WINDOW_SCORE && !tokenPrefix) continue;
+                // Avoid accidental 2-word noise (e.g. "udhna pe" ~ "udhna gate" at 0.6) beating a 1-word prefix.
+                if (n > 1 && score < 0.75) continue;
                 const current = best.get(name);
                 if (
                     !current ||
                     score > current.score + 1e-9 ||
                     (Math.abs(score - current.score) <= 1e-9 && i < current.index)
                 ) {
-                    best.set(name, { name, score, index: i, length: n });
+                    best.set(name, { name, score, index: i, length: n, tokenPrefix });
                 }
             }
         }
@@ -138,14 +142,24 @@ export function analyzeMatches(detailed: DetailedMatch[]): MatchAnalysis {
         const group = spans.get(key)!.slice().sort((a, b) => b.score - a.score);
         const [top, second] = group;
 
-        if (top.score < LANDMARK_MIN_CONFIDENCE) continue;
-
         const overlaps = accepted.some(
             (a) => top.index < a.index + a.length && top.index + top.length > a.index,
         );
         if (overlaps) continue;
 
-        // Competing landmark on the SAME span with similar score ⇒ ambiguous.
+        const prefixMatches = group.filter((m) => m.tokenPrefix);
+        const prefixAmbiguity = prefixMatches.length >= 2;
+
+        if (top.score < LANDMARK_MIN_CONFIDENCE && !prefixAmbiguity) continue;
+
+        // Competing landmark on the SAME span with similar score (or shared prefix) ⇒ ambiguous.
+        if (prefixAmbiguity) {
+            if (!ambiguousCandidates) {
+                ambiguousCandidates = prefixMatches.map((m) => m.name);
+                ambiguousIndex = top.index;
+            }
+            continue;
+        }
         if (second && top.score - second.score <= AMBIGUITY_MARGIN) {
             if (!ambiguousCandidates) {
                 ambiguousCandidates = group.map((m) => m.name);
@@ -434,6 +448,10 @@ export function parseTranscript(text: string, langHint?: Lang): Parsed {
     if (analysis.ambiguousCandidates) {
         parsed.candidates = analysis.ambiguousCandidates.slice(0, 3);
         parsed.confidence = 0.55;
+        if (intent === 'ask' && analysis.accepted.length > 0) {
+            const route = extractRoute(normalized, analysis.accepted);
+            if (route.destination) parsed.destination = route.destination;
+        }
     } else if (analysis.accepted.length > 0) {
         const top = analysis.accepted[0];
         parsed.confidence = Math.min(0.95, top.score);
