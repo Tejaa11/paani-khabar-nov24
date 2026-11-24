@@ -47,6 +47,7 @@ The handoff inventory intentionally exits with status 1 until required owner mod
 Read [AGENTS.md](AGENTS.md) before changes. Parth works on `parth-core` and commits his own code from his own account. This infrastructure contribution is AI-assisted and must not be counted as handwritten code. Shared types remain unchanged.
 
 - [Integration handoff and unresolved contract questions](docs/INTEGRATION.md)
+- [Parth's personal work and handoff checklist](docs/PARTH-HANDOFF.md)
 - [Submission and demo checklist](docs/SUBMISSION.md)
 
 ## Browser and deployment notes
