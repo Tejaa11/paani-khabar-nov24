@@ -1,0 +1,30 @@
+name: Prototype checks
+on:
+  push:
+    branches: [main, tejas-glue]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  prototype:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: docker compose up --build --detach
+      - name: Check the app and its production JavaScript
+        shell: bash
+        run: |
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://localhost:3000/ -o /tmp/paani-index.html
+          grep -Fq 'Paani Khabar' /tmp/paani-index.html
+          asset=$(grep -oE '/assets/[^"]+\.js' /tmp/paani-index.html | head -1)
+          test -n "$asset"
+          curl -fsS "http://localhost:3000$asset" -o /tmp/paani-app.js
+          test -s /tmp/paani-app.js
+      - if: always()
+        run: docker compose down
