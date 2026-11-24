@@ -2,10 +2,17 @@
 
 ## Team decisions needed before final UI integration
 
-1. **Item 3 — Callback acceptance wording & `reportId`:** `callFlow.ts` currently emits `say: { key: 'callback_prompt', params: { landmark } }` with `effects: [{ type: 'scheduleCallback', landmark }, { type: 'endCall' }]` and transitions to `'goodbye'`. Confirm whether `say.key` should be `'goodbye'` (or a closing `'callback_accepted'` key) instead of `'callback_prompt'`, and confirm `UI` retains `reportId` for `scheduleCallback` (per `docs/INTEGRATION.md`) rather than extending `Effect` in `types.ts`.
-2. **Item 4 — Final goodbye on route answers:** `callFlow.ts` currently returns `next: 'answered'` with `say: { key: 'answer', params: { text } }` and `effects: [{ type: 'endCall' }]` in one turn. Confirm **(a)** single-turn (UI plays `say` fully before honoring `endCall`) vs. **(b)** two-turn (`answered` with `effects: []`, then `goodbye` with `endCall`). Proposed default: **(a)**.
-3. **Item 5 — Missing report depth policy:** `callFlow.ts` currently uses **(a)** (asks `ask_depth` up to twice on unrelated replies, then proceeds to `read_back` without depth). Confirm **(a)** vs. **(b)** (require depth or explicit `"skip"` / `"chhodo"` / `"છોડો"`). Proposed default: **(a)**.
-4. **Item 6 — `freshness` cleared-report semantics:** Confirm whether `freshness(reports, landmarks, now)` should **exclude** cleared reports (counting landmarks with active hazards) or **include** them (counting situational coverage). Proposed default: **exclude** if used for active-hazard tracking, **include** if used for situational coverage.
+### Route closing — team decision required
+Two options: (a) single turn: `say` contains answer + goodbye, then `endCall`; UI must play `say` fully before honoring `endCall`. (b) two turns: answer turn with no effect, then goodbye turn with `endCall`. The current implementation is (a). Tejas: confirm which form the UI expects.
+
+### Depth policy — team decision required
+The brief implies depth is required for waterlogging, but the current flow accepts a missing depth after two failed asks. Options: (a) keep current behavior, accept missing depth after two explicit asks and omit the depth phrase in readback; (b) require depth and add an explicit `"skip"` / `"chhodo"` / `"છોડો"` escape that advances without depth. Current implementation is (a). Tejas: confirm or choose (b).
+
+### Freshness cleared-report semantics — team decision required
+Two meanings for freshness: (a) "current knowledge about this landmark" — cleared reports count, because we know the hazard is gone; (b) "landmarks with active hazards" — cleared reports do not count, because the hazard no longer exists. Current implementation is (b). Tejas: confirm which the UI uses.
+
+### Wire-warning sequence — Tejas to wire
+States: `wire_warning` (`readBack`) → `read_back` (`awaitConfirm`) → `awaitConfirm`. UI must wait for speech-synthesis completion on the warning and readback turns before advancing. Do not accept caller input during `wire_warning` or `read_back`. Sequence acceptance test in `callFlow.test.ts` drives this purely through `step`; the UI must reproduce the same transitions on speech completion events.
 
 ## Demo Verification Checklist (Blocked: UI not yet available)
 

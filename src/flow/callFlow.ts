@@ -97,7 +97,7 @@ function advanceReport(ctx: InternalCtx): FlowResult {
 }
 
 function advanceRoute(ctx: InternalCtx, deps: FlowDeps): FlowResult {
-    // TODO(team-decision): Item 4 — confirm with Tejas whether route answers use one turn (with endCall) or two turns.
+    // TODO(team-decision): route closing may become two-turn; see HANDOFF.md.
     if (ctx.start && ctx.destination && !(ctx.candidates && ctx.candidates.length > 0)) {
         const text = deps.answerRoute(ctx.start, ctx.destination, ctx.lang);
         return {
@@ -278,7 +278,7 @@ export function step(
                 draft.depth = parsed.depth;
                 return advanceReport(cloneCtx(baseCtx, { draft }));
             }
-            // TODO(team-decision): Item 5 — confirm option (a) (proceed after 2 failed depth asks) vs option (b) ("skip" escape).
+            // TODO(team-decision): depth policy (a) vs (b) skip escape; see docs/HANDOFF.md.
             const depthAttempts = (baseCtx.depthAttempts ?? 0) + 1;
             if (depthAttempts > 2) {
                 return advanceReport(cloneCtx(baseCtx, { draft, depthAttempts }));
@@ -364,11 +364,10 @@ export function step(
     if (state === 'offerCallback') {
         const landmark = baseCtx.callbackLandmark ?? baseCtx.draft?.landmark ?? '';
 
-        // TODO(team-decision): Item 3 — confirm closing phrase key (goodbye vs callback_prompt) and reportId association.
         if (parsed.intent === 'yes' && landmark) {
             return {
                 next: 'goodbye',
-                say: { key: 'callback_prompt', params: { landmark } },
+                say: { key: 'goodbye' },
                 ctx: cloneCtx(baseCtx, { yesNoUnclearCount: 0 }),
                 effects: [
                     { type: 'scheduleCallback', landmark },

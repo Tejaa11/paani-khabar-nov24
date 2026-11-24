@@ -84,6 +84,7 @@ describe('callFlow — report flow', () => {
 
         const t4 = step(t3.next, makeParsed({ intent: 'yes' }), t3.ctx, deps);
         expect(t4.next).toBe('goodbye');
+        expect(t4.say.key).toBe('goodbye');
         expect(t4.effects).toEqual([
             { type: 'scheduleCallback', landmark: 'Udhna Darwaja' },
             { type: 'endCall' },
@@ -114,7 +115,7 @@ describe('callFlow — report flow', () => {
         const deps = makeDeps();
         const t1 = step(
             'awaitIntent',
-            parseTranscript('Adajan pe pani bhara hai'),
+            parseTranscript('majura gate pe pani bhara hai'),
             makeCtx(),
             deps,
         );
@@ -125,10 +126,16 @@ describe('callFlow — report flow', () => {
         expect(t2.next).toBe('collectReport');
         expect(t2.say.key).toBe('ask_depth');
 
-        const t3 = step(t2.next, parseTranscript('okay'), t2.ctx, deps);
+        const t3 = step(t2.next, parseTranscript('hmm'), t2.ctx, deps);
         expect(t3.next).toBe('awaitConfirm');
         expect(t3.say.key).toBe('read_back');
         expect(t3.say.params?.depth).toBeUndefined();
+        const hazardText = String(t3.say.params?.hazard ?? '').toLowerCase();
+        expect(hazardText).toContain('waterlogging');
+        expect(hazardText).not.toContain('knee');
+        expect(hazardText).not.toContain('waist');
+        expect(hazardText).not.toContain('ankle');
+        expect(hazardText).not.toContain('vehicle');
     });
 
     it('switches language mid-call and persists it on ctx', () => {
@@ -300,6 +307,7 @@ describe('callFlow — route flow and silence', () => {
         );
         expect(t2.next).toBe('answered');
         expect(t2.say.key).toBe('answer');
+        expect(t2.say.params?.text).toBeTruthy();
         expect(t2.effects).toEqual([{ type: 'endCall' }]);
         expect(deps.answerRoute).toHaveBeenCalledWith('Udhna Darwaja', 'Surat Railway Station', 'en');
     });
