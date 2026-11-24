@@ -4,7 +4,7 @@
 
 A delivery rider approaching Udhna Station wants to know how deep the water is and when someone last saw it. With Paani Khabar, one rider can report knee-deep water in Gujarati and the next can ask about the same stretch in Hindi or English. The answer tells them what someone saw, where they saw it, and how long ago.
 
-**[Open the live demo](https://paani-khabar.vercel.app)** · [Run locally with Docker](#run-locally-with-docker) · [Build checks](https://github.com/Tejaa11/paani-khabar/actions/workflows/ci.yml)
+**[Open the live demo](https://paani-khabar.vercel.app)** · [Watch the demo on YouTube](https://youtu.be/XmUjZhi779U) · [Run locally with Docker](#run-locally-with-docker) · [Build checks](https://github.com/Tejaa11/paani-khabar/actions/workflows/ci.yml)
 
 ## Try it with two callers
 
