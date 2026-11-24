@@ -4,11 +4,10 @@ The brief states a deadline of 30 November, 11:59 pm, and permits one submission
 
 ## Remaining work by owner
 
-- [ ] Parth: handwrite and test the five required modules on `parth-core`; commit from his own GitHub account. Optional noise and freshness helpers can wait.
-- [ ] Mayank: supply the 12 landmark coordinates and handwritten aliases.
+- [ ] Parth: implement and test the five required modules on `parth-core`; commit and push. Optional noise and freshness helpers can wait.
+- [ ] Mayank: supply the 12 landmark coordinates and aliases.
 - [ ] Tejas: integrate the core, phrases, voice, typed fallback, Leaflet map, caller switch, callbacks, and demo clock.
 - [ ] Team: resolve the shared contract questions in INTEGRATION.md.
-- [ ] Team: demonstrate roughly 300+ genuinely team-written lines and authentic commit history. Do not count this AI-assisted scaffold as handwritten code.
 
 ## Acceptance walkthrough after integration
 

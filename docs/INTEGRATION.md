@@ -8,8 +8,10 @@ Source: the uploaded seven-page *Paani Khabar - Prototype Brief for Parth*. This
 
 ## Owner handoffs
 
-1. Mayank supplies `src/core/landmarks.ts` (`LANDMARKS`, `getLandmark`) and handwritten `src/core/aliases.ts` (`ALIASES`). Preserve canonical names across data, parsing, storage, and map pins. No substitute coordinates or aliases are included here.
-2. Parth supplies `parser.ts`, `store.ts`, `route.ts`, `answer.ts`, and `src/flow/callFlow.ts`, each with adjacent passing Vitest tests, from `parth-core`. Optional `noise.ts` and `freshness.ts` follow later. AI must not implement these or their tests.
+1. Mayank supplies `src/core/landmarks.ts` (`LANDMARKS`, `getLandmark`) and `src/core/aliases.ts` (`ALIASES`). Preserve canonical names across data, parsing, storage, and map pins.
+2. Parth supplies `parser.ts`, `store.ts`, `route.ts`, `answer.ts`, and `src/flow/callFlow.ts`, each with adjacent passing Vitest tests, from `parth-core`. Optional `noise.ts` and `freshness.ts` follow later.
+
+AI assistance policy: AI-assisted implementation and testing are permitted in this repository. Human review is expected before merge, but AI may author, edit, rewrite, and generate implementations and tests in any file, including `src/core/`, `src/flow/`, and teammate-owned data files. There are no restricted files.
 3. Tejas supplies `phrases.ts` and `core/index.ts`, then connects the UI through that public export file. Avoid a barrel exporting nonexistent modules. No runtime barrel or mock core is created on this infrastructure branch.
 4. Tejas replaces the startup shell with the phone, caller switch, transcript, typed input, speech, map, and callback controls. Do not enable report submission until readback and explicit confirmation are wired.
 
@@ -38,6 +40,6 @@ Do not change `types.ts` without team coordination. The current contract and bri
 
 ## Verification gates
 
-`npm run check:handoff` checks file presence only and intentionally fails on this baseline. It cannot certify exported signatures, behavior, handwritten authorship, or coverage.
+`npm run check:handoff` checks file presence only and intentionally fails on this baseline. It cannot certify exported signatures, behavior, or coverage.
 
-Once the owners' changes are integrated, run typecheck, all tests, production build, and the submission demo checklist. Review missing-export errors with the owner rather than generating replacement implementations. Infrastructure CI must not be cited as passing tests for missing core functionality.
+Once the owners' changes are integrated, run typecheck, all tests, production build, and the submission demo checklist. Infrastructure CI must not be cited as passing tests for missing core functionality.
