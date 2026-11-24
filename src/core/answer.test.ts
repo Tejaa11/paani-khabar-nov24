@@ -111,7 +111,7 @@ describe('buildAnswer', () => {
         expect(wordCount(withAlt)).toBeLessThan(MAX_WORDS);
 
         const withoutAlt = buildAnswer(facts({ hazards: [hazard()], noReports: false }), 'en');
-        expect(withoutAlt).not.toContain('Clearing');
+        expect(withoutAlt.toLowerCase()).not.toContain('cleared');
 
         const emptyWithAlt = buildAnswer(
             facts({ clearedVia: { landmark: 'Athwa Gate', ageMin: 3 } }),
@@ -119,10 +119,11 @@ describe('buildAnswer', () => {
         );
         expect(emptyWithAlt).toContain('Athwa Gate');
         expect(emptyWithAlt).toMatch(/3 min ago/);
+        expect(emptyWithAlt.toLowerCase()).toContain('one report says');
         expect(wordCount(emptyWithAlt)).toBeLessThan(MAX_WORDS);
     });
 
-    it('never exceeds MAX_WORDS-1 words and never mentions prohibited words', () => {
+    it('never exceeds MAX_WORDS-1 words and never mentions prohibited or cleaning words', () => {
         const variants: RouteFacts[] = [
             facts(),
             facts({ hazards: [hazard()], noReports: false }),
@@ -132,12 +133,14 @@ describe('buildAnswer', () => {
             facts({ clearedVia: { landmark: 'Athwa Gate', ageMin: 3 } }),
         ];
 
+        const cleaningWords = ['cleaning', 'safai', 'सफ़ाई', 'સફાઈ'];
         for (const language of LANGS) {
             for (const f of variants) {
                 const out = buildAnswer(f, language);
                 expect(wordCount(out)).toBeLessThan(MAX_WORDS);
                 const lower = out.toLowerCase();
                 for (const bad of PROHIBITED) expect(lower).not.toContain(bad);
+                for (const clean of cleaningWords) expect(lower).not.toContain(clean);
             }
         }
     });

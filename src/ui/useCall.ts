@@ -159,7 +159,7 @@ export function useCall() {
       }
     }
   }
-  async function say(text: string, lang: Lang, finish = false, badge?: string) {
+  async function say(text: string, lang: Lang, finish = false, badge?: string, onComplete?: () => void) {
     const signal = interrupt()
     append('Paani Khabar', text, lang, badge)
     setPhase('Speaking')
@@ -201,6 +201,10 @@ export function useCall() {
     signal.removeEventListener('abort', cancelGuard)
     if (finish) {
       close()
+      return
+    }
+    if (onComplete) {
+      onComplete()
       return
     }
     if (typed.current) setPhase('Type a reply')
@@ -332,8 +336,19 @@ export function useCall() {
       }
     }
     let out = phrase(result.say.key, s.ctx.lang, result.say.params)
-    if (result.say.key === 'wire_warning')
-      out += ' ' + phrase('read_back', s.ctx.lang, result.say.params)
+    if (result.say.key === 'wire_warning' && result.next === 'readBack') {
+      // Advance the non-interactive warning turn only after speech completes.
+      void say(out, s.ctx.lang, false, badge, () => {
+        if (session.current !== s || s.state !== 'readBack') return
+        const readback = step('readBack', {
+          intent: 'other', language: s.ctx.lang, confidence: 0,
+        }, s.ctx, { answerRoute: () => '' })
+        s.state = readback.next
+        s.ctx = readback.ctx
+        void say(phrase(readback.say.key, s.ctx.lang, readback.say.params), s.ctx.lang)
+      })
+      return
+    }
     if (result.effects.some(effect => effect.type === 'addReport'))
       out = phrase('thanks_logged', s.ctx.lang) + ' ' + out
     if (result.effects.some(effect => effect.type === 'scheduleCallback'))

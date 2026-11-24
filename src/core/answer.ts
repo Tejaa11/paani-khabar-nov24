@@ -50,9 +50,9 @@ function moreHazards(n: number, language: Lang): string {
 function clearedClause(c: { landmark: string; ageMin: number }, language: Lang): string {
     const name = labelOf(c.landmark, language);
     const age = agePhrase(c.ageMin, language);
-    if (language === 'hi') return `${name} पास ${age} सफ़ाई।`;
-    if (language === 'gu') return `${name} પાસે ${age} સફાઈ.`;
-    return `Clearing near ${name}, ${age}.`;
+    if (language === 'hi') return `${name} पर ${age} रास्ता खुलने की एक रिपोर्ट।`;
+    if (language === 'gu') return `${name} પર ${age} રસ્તો ખૂલ્યાનો એક રિપોર્ટ.`;
+    return `One report says ${name} cleared, ${age}.`;
 }
 
 function noReportsSentence(language: Lang): string {

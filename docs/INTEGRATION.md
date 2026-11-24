@@ -35,6 +35,7 @@ Do not change `types.ts` without team coordination. The current contract and bri
 | Callback scheduled for a landmark | `scheduleCallback` carries only a landmark; UI must retain the correct report ID and caller identity. |
 | Candidate selection after repeated failures | Context has no candidate list; agree how the options persist and how selection re-enters the flow. |
 | Greeting, answered, goodbye progression | Agree what causes transitions without a new user utterance; never fabricate a confirmation input. |
+| Optional waterlogging depth | `callFlow.ts` asks `ask_depth` up to twice on unrelated replies, then proceeds to `read_back` without depth. |
 
 ## Verification gates
 

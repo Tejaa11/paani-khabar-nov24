@@ -60,6 +60,7 @@ function advanceReport(ctx: InternalCtx): FlowResult {
         };
     }
 
+    // Depth is optional for waterlogging (option a): ask explicitly up to 2 times, then proceed without depth.
     if (draft.hazard === 'waterlogging' && !draft.depth && (ctx.depthAttempts ?? 0) < 2) {
         const depthAttempts = (ctx.depthAttempts ?? 0) + 1;
         return {
@@ -71,10 +72,19 @@ function advanceReport(ctx: InternalCtx): FlowResult {
     }
 
     const phrase = hazardPhrase(draft.hazard, draft.depth, ctx.lang);
+    if (draft.hazard === 'fallen_wire') {
+        return {
+            next: 'readBack',
+            say: { key: 'wire_warning' },
+            ctx,
+            effects: [],
+        };
+    }
+
     return {
         next: 'awaitConfirm',
         say: {
-            key: draft.hazard === 'fallen_wire' ? 'wire_warning' : 'read_back',
+            key: 'read_back',
             params: {
                 landmark: draft.landmark,
                 hazard: phrase,
@@ -87,7 +97,8 @@ function advanceReport(ctx: InternalCtx): FlowResult {
 }
 
 function advanceRoute(ctx: InternalCtx, deps: FlowDeps): FlowResult {
-    if (ctx.destination) {
+    // TODO(team-decision): route closing may become two-turn; see HANDOFF.md.
+    if (ctx.start && ctx.destination && !(ctx.candidates && ctx.candidates.length > 0)) {
         const text = deps.answerRoute(ctx.start, ctx.destination, ctx.lang);
         return {
             next: 'answered',
@@ -108,7 +119,7 @@ function advanceRoute(ctx: InternalCtx, deps: FlowDeps): FlowResult {
 
     return {
         next: 'collectRoute',
-        say: { key: ctx.start ? 'ask_destination' : 'ask_start' },
+        say: { key: ctx.destination && !ctx.start ? 'ask_start' : 'ask_destination' },
         ctx,
         effects: [],
     };
@@ -227,7 +238,11 @@ export function step(
         const draft = { ...(baseCtx.draft ?? {}) };
 
         if (!draft.landmark) {
-            if (parsed.landmark && parsed.confidence >= LANDMARK_MIN_CONFIDENCE) {
+            const candidatePick =
+                parsed.landmark &&
+                (parsed.confidence >= LANDMARK_MIN_CONFIDENCE ||
+                    baseCtx.candidates?.includes(parsed.landmark));
+            if (candidatePick && parsed.landmark) {
                 draft.landmark = parsed.landmark;
                 if (!draft.hazard && parsed.hazard) draft.hazard = parsed.hazard;
                 if (!draft.depth && parsed.depth) draft.depth = parsed.depth;
@@ -263,6 +278,7 @@ export function step(
                 draft.depth = parsed.depth;
                 return advanceReport(cloneCtx(baseCtx, { draft }));
             }
+            // TODO(team-decision): depth policy (a) vs (b) skip escape; see docs/HANDOFF.md.
             const depthAttempts = (baseCtx.depthAttempts ?? 0) + 1;
             if (depthAttempts > 2) {
                 return advanceReport(cloneCtx(baseCtx, { draft, depthAttempts }));
@@ -278,7 +294,25 @@ export function step(
         return advanceReport(cloneCtx(baseCtx, { draft }));
     }
 
-    if (state === 'readBack' || state === 'awaitConfirm') {
+    if (state === 'readBack') {
+        const draft = baseCtx.draft ?? {};
+        const phrase = draft.hazard ? hazardPhrase(draft.hazard, draft.depth, baseCtx.lang) : '';
+        return {
+            next: 'awaitConfirm',
+            say: {
+                key: 'read_back',
+                params: {
+                    ...(draft.landmark ? { landmark: draft.landmark } : {}),
+                    ...(phrase ? { hazard: phrase } : {}),
+                    ...(draft.depth ? { depth: draft.depth } : {}),
+                },
+            },
+            ctx: baseCtx,
+            effects: [],
+        };
+    }
+
+    if (state === 'awaitConfirm') {
         const draft = baseCtx.draft ?? {};
 
         if (parsed.intent === 'yes' && draft.landmark && draft.hazard) {
@@ -333,7 +367,7 @@ export function step(
         if (parsed.intent === 'yes' && landmark) {
             return {
                 next: 'goodbye',
-                say: { key: 'callback_prompt', params: { landmark } },
+                say: { key: 'goodbye' },
                 ctx: cloneCtx(baseCtx, { yesNoUnclearCount: 0 }),
                 effects: [
                     { type: 'scheduleCallback', landmark },
@@ -376,18 +410,19 @@ export function step(
         if (parsed.destination) {
             destination = parsed.destination;
         }
-        if (parsed.landmark && parsed.confidence >= LANDMARK_MIN_CONFIDENCE) {
-            if (!start && !parsed.destination && !destination && baseCtx.start === undefined) {
-                // If user was asked for destination (start already set), or single landmark given:
-                destination = parsed.landmark;
-            } else if (!start) {
+        const candidatePick =
+            parsed.landmark &&
+            (parsed.confidence >= LANDMARK_MIN_CONFIDENCE ||
+                baseCtx.candidates?.includes(parsed.landmark));
+        if (candidatePick && parsed.landmark) {
+            if (!start) {
                 start = parsed.landmark;
             } else if (!destination && parsed.landmark !== start) {
                 destination = parsed.landmark;
             }
         }
 
-        if (!destination && parsed.candidates && parsed.candidates.length > 0) {
+        if ((!start || !destination) && parsed.candidates && parsed.candidates.length > 0) {
             const lowConfidenceCount = baseCtx.lowConfidenceCount + 1;
             if (lowConfidenceCount >= 3) {
                 return {
