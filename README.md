@@ -6,6 +6,10 @@ A delivery rider approaching Udhna Station wants to know how deep the water is a
 
 **[Open the live demo](https://paani-khabar.vercel.app)** · [Watch the demo on YouTube](https://youtu.be/XmUjZhi779U) · [Run locally with Docker](#run-locally-with-docker) · [Build checks](https://github.com/Tejaa11/paani-khabar/actions/workflows/ci.yml)
 
+[![The Surat demo showing Caller B’s Hindi route answer and Caller A’s unconfirmed Gujarati flood report at Udhna Station.](docs/images/surat-two-caller-demo.jpg)](https://paani-khabar.vercel.app)
+
+*Caller A reported knee-deep water at Udhna Station in Gujarati. Caller B hears the same observation in Hindi, including its age and the fact that only one person reported it.*
+
 ## Try it with two callers
 
 Use the same browser tab for both callers. The demo opens with three sample reports. You can speak, type, or use the suggested replies.
@@ -14,14 +18,33 @@ Use the same browser tab for both callers. The demo opens with three sample repo
 2. **Ask in Hindi.** Switch to **Caller B** and **Hindi**, start a call, and choose **Ask about a route**. The question is “उधना स्टेशन से सूरत रेलवे स्टेशन तक रास्ता कैसा है?” (“How is the route from Udhna Station to Surat Railway Station?”). Follow the line on the map and listen for the water depth and report age in the Hindi answer.
 3. **See what changes after the rain.** Once the call ends, choose **Forward 20 min**. Caller A gets the agreed callback. Answer **No** to mark the report **Cleared**, or **Yes** to refresh its timestamp. Advance another 40 minutes without a new observation and the pin turns grey.
 
+## From a report to a route answer
+
+```mermaid
+flowchart TD
+    A["Caller A reports flooding in Gujarati"] --> B{"Does the readback match?"}
+    B -->|No| C["Ask for the report again"]
+    C --> B
+    B -->|Yes| D["Save the observation and time"]
+    D --> E["Check recent reports near the route"]
+    F["Caller B asks about a route in Hindi"] --> E
+    E -->|Recent hazard| G["Describe the hazard, age and confirmation status"]
+    E -->|No recent observations| H["Explain that road conditions are unknown"]
+
+    classDef caller fill:#e3f4eb,stroke:#376b59,color:#163e35
+    classDef question fill:#fff2d9,stroke:#966322,color:#4b3519
+    class A,F caller
+    class B question
+```
+
 ## How to read a report
 
 | Status | What it tells a rider |
 | --- | --- |
-| Unconfirmed | One caller reported the hazard and confirmed the readback. |
-| Confirmed | A second, distinct caller reported the same hazard at the same landmark. |
-| Cleared | On a follow-up call, the reporter said the hazard had cleared at that spot. |
-| Expired | The last observation is at least 30 minutes old. The pin stays on the map and the report drops out of route answers. |
+| 🟠 Unconfirmed | One caller reported the hazard and confirmed the readback. |
+| 🔴 Confirmed | A second, distinct caller reported the same hazard at the same landmark. |
+| 🟢 Cleared | On a follow-up call, the reporter said the hazard had cleared at that spot. |
+| ⚪ Expired | The last observation is at least 30 minutes old. The pin stays on the map and the report drops out of route answers. |
 
 **“No recent reports” means the current road condition is unknown.** The prototype checks for hazards within 1.5 km of the straight line between two landmarks. A clearance describes one place at one time. The line helps explain which reports were considered.
 
