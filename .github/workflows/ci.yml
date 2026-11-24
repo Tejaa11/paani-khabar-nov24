@@ -16,6 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run check:handoff
       - run: npm run build
       - run: docker compose config --quiet
       - run: docker compose up --build --detach --wait --wait-timeout 120
@@ -23,6 +24,10 @@ jobs:
         run: |
           curl --fail http://localhost:3000/healthz
           curl --fail http://localhost:3000/ | grep -q '<title>Paani Khabar</title>'
+          asset=$(curl --fail --silent http://localhost:3000/ | grep -oE '/assets/[^"]+\.js' | head -1)
+          test -n "$asset"
+          curl --fail --silent "http://localhost:3000$asset" -o /tmp/paani-app.js
+          test -s /tmp/paani-app.js
       - name: Container logs
         if: failure()
         run: docker compose logs

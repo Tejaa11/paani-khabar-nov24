@@ -1,11 +1,13 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it } from 'vitest';
-import App from '../src/App';
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, it, vi } from 'vitest'
+import App from '../src/App'
 
-it('renders without keys or unfinished core modules and discloses unavailable reporting', () => {
-  const html = renderToStaticMarkup(<App />);
-  expect(html).toContain('Paani Khabar');
-  expect(html).toContain('Calling and reporting are not available yet');
-  expect(html).toContain('No reports are being collected');
-  expect(html).toMatch(/<button disabled="">/);
-});
+// Leaflet needs a browser. Its actual markers are exercised in the browser demo.
+vi.mock('../src/map/ReportMap', () => ({ ReportMap: () => null }))
+
+it('offers both callers, the call station and seeded reports without credentials', () => {
+  const html = renderToStaticMarkup(<App />)
+  for (const text of ['Paani Khabar', 'Start call', 'Caller A', 'Caller B', 'Type a reply', 'Udhna Darwaja', '12']) {
+    expect(html).toContain(text)
+  }
+})
