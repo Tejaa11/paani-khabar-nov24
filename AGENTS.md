@@ -23,4 +23,4 @@ AI assistance is permitted for Tejas's files; keep changes small, readable, and 
 - Never claim a road is safe. Read back and confirm before logging. Reports expire after 30 minutes; confirmation requires a distinct caller.
 - Never commit secrets or expose private keys through VITE_* variables.
 
-The current screen is an explicitly incomplete startup shell. Do not present it as a functioning reporting service. See docs/INTEGRATION.md and docs/SUBMISSION.md for outstanding work.
+Read the three role briefs in docs/ for ownership and behavior. UI modules import domain functions through src/core/index.ts.
